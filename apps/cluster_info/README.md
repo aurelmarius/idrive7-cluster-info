@@ -25,6 +25,11 @@ A small panel of live values over the Waze map in the instrument cluster or on t
 - **Up to four items** on the panel (Settings > Panel: first to fourth item). Optionally (Settings > Thin kW bar along the
   bottom) a slim centre-zero kW bar runs just under the panel, clear of its values, the width of all the
   slots (whether or not one of them is the kW meter): use to the right, recuperation to the left in green.
+- **Look** (Settings > Panel: corners, background opacity): rounded corners (the default), square at the top,
+  at the bottom or all round; on the cluster a square side is attached to the edge it is at (square at the top:
+  at the very top of the cluster, or of the map; square at the bottom: the map's bottom; the up / down setting
+  still moves it down from there), the backdrop then reaching over the thin kW bar's strip too. The HUD keeps its
+  place. The background from none (the values alone) to solid, 75 % as before.
 - **Where:** where the Waze map is (cluster or HUD), always on the HUD, or always on the cluster (on the whole
   cluster, with Waze's map there or not, while the car is on); at the bottom or top of the map, or
   at the top middle of the cluster, where a hybrid's eDrive logo is (on the whole cluster, as below).

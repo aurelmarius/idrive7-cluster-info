@@ -2,7 +2,7 @@
   "id": "cluster_info",
   "title": "Cluster Info",
   "description": "A small panel of up to four live values (battery power from eDrive Live, battery charge, battery, oil and coolant temperature, following distance to the car ahead) over the Waze map in the cluster or on the HUD, a following distance widget (time, distance and closing speed to the car ahead), and turn signal arrows on the HUD",
-  "version": "1.8.6",
+  "version": "1.8.7",
   "startType": "autostart",
   "vendor": "custom",
   "loggingId": "OA9E",
@@ -245,6 +245,70 @@
         [
           "160",
           "right 160 px"
+        ]
+      ]
+    },
+    {
+      "key": "panelStyle",
+      "label": "Panel: corners",
+      "type": "choice",
+      "default": "rounded",
+      "options": [
+        [
+          "rounded",
+          "Rounded"
+        ],
+        [
+          "flatTop",
+          "Square at the top (on the cluster: attached to the top of the cluster or of the map)"
+        ],
+        [
+          "flatBottom",
+          "Square at the bottom (on the cluster: attached to the bottom of the map)"
+        ],
+        [
+          "square",
+          "Square (on the cluster: attached to its edge)"
+        ]
+      ]
+    },
+    {
+      "key": "panelOpacity",
+      "label": "Panel: background opacity",
+      "type": "choice",
+      "default": "75",
+      "options": [
+        [
+          "0",
+          "None (the values alone)"
+        ],
+        [
+          "25",
+          "25 %"
+        ],
+        [
+          "40",
+          "40 %"
+        ],
+        [
+          "50",
+          "50 %"
+        ],
+        [
+          "60",
+          "60 %"
+        ],
+        [
+          "75",
+          "75 % (as usual)"
+        ],
+        [
+          "90",
+          "90 %"
+        ],
+        [
+          "100",
+          "Solid"
         ]
       ]
     },

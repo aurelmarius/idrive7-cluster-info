@@ -135,6 +135,21 @@ function shifted(cv, dy) {
         textWidth: (...a) => cv.textWidth(...a),
     };
 }
+/**
+ * The panel's backdrop on the layer cv, W wide, the panel h high from y top: its corners rounded, or square at
+ * the top ('flatTop': the backdrop then reaches over the thin kW bar's strip above it, to the layer's top
+ * edge), at the bottom ('flatBottom') or both ('square'). alpha: 0-255 (default 190).
+ */
+function backdrop(cv, W, style, top, h, alpha) {
+    const a = alpha === undefined || alpha === null ? 190 : Math.max(0, Math.min(255, Math.round(alpha)));
+    if (!a) return;
+    const col = [8, 9, 12, a], r = h * 0.32;
+    const ft = style === 'flatTop' || style === 'square', fb = style === 'flatBottom' || style === 'square';
+    const y0 = ft ? 0 : top, y1 = top + h;
+    if (ft && fb) { cv.fillRect(0, y0, W, y1 - y0, col); return; }
+    // (a square side: the rounded rectangle carried past the layer's edge, which cuts it straight)
+    cv.roundRect(0, ft ? y0 - r : y0, W, (y1 - y0) + (ft || fb ? r : 0), r, col);
+}
 /** The thin kW bar's strip above a panel h high (setting underline): { gap, bh, total }. */
 function underStrip(h) {
     const bh = Math.max(3, Math.round(h * 0.075));
@@ -144,7 +159,7 @@ function underStrip(h) {
 /** The badge's place and size inside the map's rectangle r: { x, y, w, h, ph } on the target; ph is the panel's
  *  own height, h the layer's (with underOn, the thin kW bar's strip above the panel too: the panel stays where it
  *  was, the layer reaches up over it). */
-function badgeRect(r, where, target, extras, hasPower, underOn) {
+function badgeRect(r, where, target, extras, hasPower, underOn, style) {
     if (hasPower === undefined) hasPower = true;      // true: the kW and its bar, 'number': the kW alone, false: neither
     if (where === 'cluster' && target !== 'panel') where = 'top';   // (the top of the cluster: only on the whole cluster)
     // the HUD's size to its map's width; on the cluster 1.3 times it (72 high), read at a glance past the wheel;
@@ -173,10 +188,14 @@ function badgeRect(r, where, target, extras, hasPower, underOn) {
     const m = target === 'hud' ? 4 : 32;   // (HUD: its digits on the speed readout's line; cluster: clear of the dimmed edge below)
     const ph = h;
     h = ph + (underOn ? underStrip(ph).total : 0);
+    // style (setting panelStyle): square top corners attach it to the top it is at (of the cluster, of the map),
+    // square bottom ones to the map's bottom; on the cluster only (the HUD keeps its own limits)
+    const flatTop = target !== 'hud' && (style === 'flatTop' || style === 'square');
+    const flatBottom = target !== 'hud' && (style === 'flatBottom' || style === 'square');
     if (where === 'cluster' && target === 'panel') {
-        return { x: Math.floor((SCENES.panel[0] - w) / 2), y: CLUSTER_TOP_Y, w, h, ph };
+        return { x: Math.floor((SCENES.panel[0] - w) / 2), y: flatTop ? 0 : CLUSTER_TOP_Y, w, h, ph };
     }
-    let y = where === 'top' ? r.y + m : r.y + r.h - h - m;
+    let y = where === 'top' ? r.y + (flatTop ? 0 : m) : r.y + r.h - h - (flatBottom ? 0 : m);
     if (target === 'hud') y = Math.max(0, Math.min(y, HUD_VISIBLE_BOTTOM - h));
     let x = r.x + Math.floor((r.w - w) / 2);
     if (target === 'hud' && where !== 'top') {
@@ -274,8 +293,10 @@ function drawGap(cv, t, p, rel) {
 /**
  * Draws the panel: dark rounded backdrop; with pw (the power) the kW right-aligned, "kW", then the bar (regen
  * left, use right); then the extra values, each a small label over its value. Without pw: the values alone.
+ * look: { style, alpha } (settings panelStyle, panelOpacity): which corners are square ('flatTop',
+ * 'flatBottom', 'square'; else rounded) and the backdrop's alpha (0-255, default 190; 0: no backdrop).
  */
-function drawBadge(cv, t, pw, outMax, inMax, extras, powerAt, under, ph) {
+function drawBadge(cv, t, pw, outMax, inMax, extras, powerAt, under, ph, look) {
     extras = extras || [];
     // (ph: the panel's height; the thin kW bar along the bottom, setting underline, goes in the strip under it)
     const bar = !!pw && pw.bar !== false;
@@ -283,8 +304,8 @@ function drawBadge(cv, t, pw, outMax, inMax, extras, powerAt, under, ph) {
     // the thin kW bar's strip at the top of the layer (when it has the room), the panel below it
     const strip = !!under && cv.h >= h + underStrip(h).total, top = strip ? cv.h - h : 0, real = cv;
     cv.clear([0, 0, 0, 0]);
+    backdrop(real, W, (look && look.style) || 'rounded', top, h, look && look.alpha);
     cv = shifted(cv, top);
-    cv.roundRect(0, 0, W, h, h * 0.32, [8, 9, 12, 190]);
     // the items left to right: the kW meter at its slot (powerAt among them), the values in the room left
     const n = extras.length + (pw ? 1 : 0), at = pw ? Math.min(Math.max(0, powerAt || 0), extras.length) : -1;
     const cw = extras.length ? (W - pwW - (pw ? 0 : 0)) / extras.length : 0;
@@ -470,13 +491,18 @@ function startOverlay(ctx, lv, opts) {
     /** The layer for the map's current place; a new one when its size or place changed. */
     let opacity = 1;
     /* The HUD extras' opacity: the brightness setting, dimmed at night when nightDim is on. */
+    /** The panel's look (settings panelStyle, panelOpacity: the backdrop's opacity in %, 75 the usual 190). */
+    const panelLook = () => {
+        const o = settings.get('panelOpacity'), p = o === undefined || o === null || o === '' ? 75 : Number(o);
+        return { style: settings.get('panelStyle') || 'rounded', alpha: p === 75 || !(p >= 0) ? 190 : Math.round(Math.min(100, p) * 2.55) };
+    };
     const hudOpacity = () => (Number(settings.get('hudBrightness')) || 100) / 100
         * (settings.get('nightDim') !== 'off' && lv.night && lv.night() ? NIGHT_DIM : 1);
     function layer(nExtras, hasPower) {
         const pl = place();
         const r = pl && mapRect(pl.target, pl.pct, pl.hx, pl.hy);
         if (!r) return 0;
-        const b = nudge(badgeRect(r, where(), pl.target, nExtras, hasPower, !!(lv.underOn && lv.underOn(pl.target))),
+        const b = nudge(badgeRect(r, where(), pl.target, nExtras, hasPower, !!(lv.underOn && lv.underOn(pl.target)), settings.get('panelStyle')),
             pl.target, settings.get('nudgeX'), settings.get('nudgeY'));
         const key = [pl.target, b.x, b.y, b.w, b.h, b.ph].join(',');
         if (key === geo && ref) return ref;
@@ -510,14 +536,15 @@ function startOverlay(ctx, lv, opts) {
         if (op !== opacity) { opacity = op; cr.set(ref, { opacity }); }
         const tm = now();
         // a new reading drawn at once (the next frame); otherwise only every UPDATE_MS
-        const key = (pw ? Math.round(pw.kw * 10) + (pw.old ? 'o' : '') + (pw.bar ? 'b' : '') : '') + '|' + extras.map((e) => e.text).join('|') + '|' + JSON.stringify(under || null);
+        const look = panelLook();
+        const key = (pw ? Math.round(pw.kw * 10) + (pw.old ? 'o' : '') + (pw.bar ? 'b' : '') : '') + '|' + extras.map((e) => e.text).join('|') + '|' + JSON.stringify(under || null) + '|' + look.style + look.alpha;
         if (visible && key === lastKey && tm - lastT < UPDATE_MS - 40) return undefined;    // (the draw timer's jitter)
         lastT = tm; lastKey = key;
         const lim = (lv.limits && lv.limits()) || {};
         const outMax = G.isNum(lim.outMax) && lim.outMax > 0 ? lim.outMax : 100, inMax = G.isNum(lim.inMax) && lim.inMax > 0 ? lim.inMax : outMax * 0.5;
         // the kW meter after the values in slots before its own (values without a reading are left out)
         const pAt = lv.powerAt ? extras.filter((e) => (e.slot || 0) < lv.powerAt()).length : 0;
-        drawBadge(cv, t, pw, outMax, inMax, extras, pAt, under, cv.ph);
+        drawBadge(cv, t, pw, outMax, inMax, extras, pAt, under, cv.ph, look);
         const d = cv.d;
         if (!last) {
             cr.pixels(ref, null, Buffer.from(d.buffer, d.byteOffset, d.length));
@@ -673,4 +700,4 @@ function startOverlay(ctx, lv, opts) {
     };
 }
 
-module.exports = { CLUSTER_TOP_Y, startOverlay, mapRect, badgeRect, nudge, drawBadge, drawArrow, changed, parseStatus, underStrip, gapRect, drawGap, panelSpan, GAP };
+module.exports = { CLUSTER_TOP_Y, backdrop, startOverlay, mapRect, badgeRect, nudge, drawBadge, drawArrow, changed, parseStatus, underStrip, gapRect, drawGap, panelSpan, GAP };

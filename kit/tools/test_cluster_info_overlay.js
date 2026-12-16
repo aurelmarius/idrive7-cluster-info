@@ -18,7 +18,7 @@ Module._load = function (req, parent, isMain) {
     if (req.startsWith('./kit/')) return load.call(this, path.join(KIT, req.slice(6)), parent, isMain);
     return load.call(this, req, parent, isMain);
 };
-const { startOverlay, mapRect, badgeRect, nudge, drawBadge, changed, parseStatus, underStrip } = require(path.join(ROOT, 'apps', 'cluster_info', 'overlay.js'));
+const { startOverlay, mapRect, badgeRect, nudge, drawBadge, changed, parseStatus, underStrip, CLUSTER_TOP_Y } = require(path.join(ROOT, 'apps', 'cluster_info', 'overlay.js'));
 const { Canvas } = require(path.join(KIT, 'canvas'));
 const themes = require(path.join(KIT, 'themes'));
 const theme = themes.theme('m_tricolour');
@@ -72,6 +72,33 @@ check('the badge draws: opaque-ish backdrop, transparent corners', () => {
     drawBadge(cv, theme, pw(23), 100, 50);
     assert.strictEqual(cv.d[3], 0, 'corner transparent');
     assert(cv.d[(28 * 200 + 100) * 4 + 3] > 150, 'middle covered');
+});
+check('panel style and opacity (settings panelStyle, panelOpacity): its corners, its backdrop', () => {
+    const A = (cv, x, y) => cv.d[(y * cv.w + x) * 4 + 3];
+    const draw = (look, h) => { const cv = new Canvas(200, h || 56); drawBadge(cv, theme, null, 100, 50, [{ label: 'OIL', text: '90' }], 0, null, 56, look); return cv; };
+    const ft = draw({ style: 'flatTop' }), fb = draw({ style: 'flatBottom' }), sq = draw({ style: 'square' });
+    assert(A(ft, 0, 0) > 150 && A(ft, 0, 55) === 0, 'flat top: square at the top, rounded below');
+    assert(A(fb, 0, 0) === 0 && A(fb, 0, 55) > 150, 'flat bottom');
+    assert(A(sq, 0, 0) > 150 && A(sq, 199, 55) > 150, 'square');
+    assert.strictEqual(A(draw({ style: 'rounded', alpha: 0 }), 100, 3), 0, 'no backdrop');
+    assert.strictEqual(A(draw({ style: 'rounded', alpha: 255 }), 100, 3), 255, 'solid');
+    // the thin kW bar's strip above it: a flat top reaches over it, to the layer's top edge
+    const st = new Canvas(200, 56 + underStrip(56).total);
+    drawBadge(st, theme, null, 100, 50, [{ label: 'OIL', text: '90' }], 0, { kw: 10 }, 56, { style: 'flatTop' });
+    assert(A(st, 2, 0) > 150, 'over the strip');
+    // on the cluster attached to the edge it is at; the HUD keeps its place
+    const P = mapRect('panel', 0), M = mapRect('map', 0);
+    assert.strictEqual(badgeRect(P, 'cluster', 'panel', 1, true, false, 'flatTop').y, 0, 'the top of the cluster');
+    assert.strictEqual(badgeRect(P, 'cluster', 'panel', 1, true, false, 'rounded').y, CLUSTER_TOP_Y);
+    assert.strictEqual(badgeRect(M, 'top', 'map', 1, true, false, 'flatTop').y, 0, 'the top of the map');
+    const mb = badgeRect(M, 'bottom', 'map', 1, true, false, 'flatBottom');
+    assert.strictEqual(mb.y + mb.h, M.h, 'the bottom of the map');
+    const H = mapRect('hud', 0);
+    assert.deepStrictEqual(badgeRect(H, 'top', 'hud', 1, true, false, 'square'), badgeRect(H, 'top', 'hud', 1, true, false));
+    const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'cluster_info', 'app.json'), 'utf8'));
+    assert.strictEqual(spec.settings.find((x) => x.key === 'panelStyle').default, 'rounded');
+    assert.strictEqual(spec.settings.find((x) => x.key === 'panelOpacity').default, '75');
+    assert(/'panelStyle', 'panelOpacity'/.test(fs.readFileSync(path.join(ROOT, 'apps', 'cluster_info', 'main.js'), 'utf8')), 'kept per driver');
 });
 check('a changed value: only its rectangles', () => {
     const a = new Canvas(200, 56), b = new Canvas(200, 56);
