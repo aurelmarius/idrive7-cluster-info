@@ -203,12 +203,16 @@ function nudge(b, target, dx, dy) {
  * The following distance widget's place on a target: { x, y, w, h }. At the top right of the map's picture, or
  * at its bottom right when the panel is at the top there. HUD: held inside what the HUD shows and right of the
  * turn signal arrows; cluster: GAP_CLUSTER times the HUD's size, 32 in from the map's edges (as the panel).
- * avoid: the panel's largest rect at the bottom, to stay above.
+ * avoid: the panel's largest rect at the bottom, to stay above. scale: the driver's size (settings gapSizeHud,
+ * gapSizeCluster: 1 = as above), held to what fits: on the HUD the room right of the arrows, on the cluster the map.
  */
-function gapRect(r, target, panelTop, avoid) {
+function gapRect(r, target, panelTop, avoid, scale) {
     if (!r) return null;
-    const hud = target === 'hud', k = hud ? 1 : GAP_CLUSTER;
-    const w = Math.round(GAP.w * k / 4) * 4, h = Math.round(GAP.h * k / 2) * 2, m = hud ? 4 : 32;
+    const hud = target === 'hud', m = hud ? 4 : 32;
+    const room = hud ? HUD_VISIBLE_RIGHT - HUD_RIGHT_GAP - (ARROW.right + ARROW.w + 4) : r.w - 2 * m;
+    const s = Number(scale) > 0 ? Number(scale) : 1;
+    const k = Math.min((hud ? 1 : GAP_CLUSTER) * s, room / GAP.w, (hud ? HUD_VISIBLE_BOTTOM : r.h - 2 * m) / GAP.h);
+    const w = Math.floor(GAP.w * k / 4) * 4, h = Math.round(GAP.h * k / 2) * 2;
     let x = r.x + r.w - m - w;
     let y = panelTop ? r.y + r.h - m - h : r.y + m;
     if (hud) {
@@ -598,6 +602,11 @@ function startOverlay(ctx, lv, opts) {
         if (g && g.shown && cr) cr.set(g.ref, { visible: false });
         if (g) { g.shown = false; g.key = ''; }
     }
+    /** The widget's size on a target, of its usual (settings gapSizeHud / gapSizeCluster, in %). */
+    function gapScale(tg) {
+        const v = Number(settings.get(tg === 'hud' ? 'gapSizeHud' : 'gapSizeCluster'));
+        return v > 0 ? v / 100 : 1;
+    }
     function gapTick() {
         const lead = !(lv.parked && lv.parked()) && lv.gap ? lv.gap() : null;
         const tgs = lead ? gapTargets() : [];
@@ -610,7 +619,7 @@ function startOverlay(ctx, lv, opts) {
             const pt = place() && (place().target === 'panel' ? 'map' : place().target);
             const panelTop = where() === 'top' && pt === tg;
             const mr = mapRect(tg, map.pct, map.hx, map.hy);
-            const b = gapRect(mr, tg, panelTop, panelSpan(mr, tg));
+            const b = gapRect(mr, tg, panelTop, panelSpan(mr, tg), gapScale(tg));
             if (!b) return;
             const geo = [b.x, b.y, b.w, b.h].join(',');
             let g = gaps[tg];

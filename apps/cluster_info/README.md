@@ -20,6 +20,8 @@ A small panel of live values over the Waze map in the instrument cluster or on t
   pulling away: blue; Settings > closing speed off hides it). On the HUD at the top right of the map, right of
   the turn signal arrows; on the cluster at the map's top right, 1.4 times the HUD size (bottom right with the panel at the top).
   Shown only while there is a car ahead.
+  Its size is set apart on the HUD and on the cluster (Settings > Following distance widget: size: 60-115 % on the HUD, 50-200 % on the cluster);
+  on the HUD it grows only as far as the room right of the turn signal arrows (about 115 %).
 - **Up to four items** on the panel (Settings > Panel: first to fourth item). Optionally (Settings > Thin kW bar along the
   bottom) a slim centre-zero kW bar runs just under the panel, clear of its values, the width of all the
   slots (whether or not one of them is the kW meter): use to the right, recuperation to the left in green.

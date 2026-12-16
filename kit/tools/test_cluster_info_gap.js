@@ -51,6 +51,27 @@ check('cluster: 1.4 times the HUD size, 32 in from the map\'s top right', () => 
     assert.strictEqual(g.x + g.w, r.x + r.w - 32); assert.strictEqual(g.y, r.y + 32);
 });
 
+check('size (settings gapSizeHud / gapSizeCluster): scaled, kept to what fits, in the settings and the profiles', () => {
+    const m = mapRect('map', 0), small = gapRect(m, 'map', false, null, 0.5), big = gapRect(m, 'map', false, null, 2);
+    assert.deepStrictEqual([small.w, small.h], [132, 48]);
+    assert.deepStrictEqual([big.w, big.h], [536, 190]);
+    assert.strictEqual(big.x + big.w, m.x + m.w - 32);
+    // the HUD: no wider than the room right of the turn signal arrows, whatever is asked
+    [0, 40, 85].forEach((pct) => {
+        const r = mapRect('hud', pct), g = gapRect(r, 'hud', false, panelSpan(r, 'hud'), 3);
+        assert(g.x >= 455 && g.x + g.w <= 680 && g.y >= 0 && g.y + g.h <= 400, pct + ' ' + JSON.stringify(g));
+    });
+    const p = mapRect('panel', 0);
+    assert(gapRect(p, 'panel', false, null, 2).w <= p.w - 64);
+    const spec = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../apps/cluster_info/app.json'), 'utf8'));
+    ['gapSizeHud', 'gapSizeCluster'].forEach((k) => {
+        const st = spec.settings.find((x) => x.key === k);
+        assert(st && st.default === '100' && st.options.some((o) => o[0] === '100'), k);
+    });
+    const main = require('fs').readFileSync(require('path').join(__dirname, '../../apps/cluster_info/main.js'), 'utf8');
+    assert(/'gapSizeHud', 'gapSizeCluster'/.test(main), 'kept per driver');
+});
+
 /* ---------- what it says ---------- */
 check('parts: seconds and distance, closing speed past 2 mph, its colours', () => {
     assert.strictEqual(H.widgetParts(null, true), null);
