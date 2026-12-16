@@ -30,6 +30,9 @@ A small panel of live values over the Waze map in the instrument cluster or on t
   at the very top of the cluster, or of the map; square at the bottom: the map's bottom; the up / down setting
   still moves it down from there), the backdrop then reaching over the thin kW bar's strip too. The HUD keeps its
   place. The background from none (the values alone) to solid, 75 % as before.
+- **Size** (Settings > Panel: size on the cluster, 60-200 %; size on the HUD, 60-120 %), 100 % as before. A panel
+  that would be wider than the map is made smaller to fit; on the HUD it grows only as far as the room right of the
+  speed readout (the kW with its bar and two values already fill it there).
 - **Where:** where the Waze map is (cluster or HUD), always on the HUD, or always on the cluster (on the whole
   cluster, with Waze's map there or not, while the car is on); at the bottom or top of the map, or
   at the top middle of the cluster, where a hybrid's eDrive logo is (on the whole cluster, as below).

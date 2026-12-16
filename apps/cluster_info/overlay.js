@@ -159,17 +159,23 @@ function underStrip(h) {
 /** The badge's place and size inside the map's rectangle r: { x, y, w, h, ph } on the target; ph is the panel's
  *  own height, h the layer's (with underOn, the thin kW bar's strip above the panel too: the panel stays where it
  *  was, the layer reaches up over it). */
-function badgeRect(r, where, target, extras, hasPower, underOn, style) {
+function badgeRect(r, where, target, extras, hasPower, underOn, style, scale) {
     if (hasPower === undefined) hasPower = true;      // true: the kW and its bar, 'number': the kW alone, false: neither
     if (where === 'cluster' && target !== 'panel') where = 'top';   // (the top of the cluster: only on the whole cluster)
     // the HUD's size to its map's width; on the cluster 1.3 times it (72 high), read at a glance past the wheel;
     // each extra value (a temperature) adds a column EXTRA_COL times the height wide
-    let s = target === 'hud' ? Math.max(0.62, Math.min(HUD_MAX_H / 56, r.w / 400)) : 1.3;   // (HUD: up to HUD_MAX_H high)
-    const size = (sc) => {
+    // scale: the driver's size (settings panelSizeCluster, panelSizeHud: 1 = as above); a panel wider than the
+    // map at that size is made smaller to fit
+    const k = Number(scale) > 0 ? Number(scale) : 1;
+    let s = (target === 'hud' ? Math.max(0.62, Math.min(HUD_MAX_H / 56, r.w / 400)) : 1.3) * k;   // (HUD: up to HUD_MAX_H high)
+    const fullW = (sc) => {
         const hh = Math.round(56 * sc / 2) * 2;
-        const L = layout(hh, hasPower !== 'number'), ww = (hasPower ? L.w : L.pad) + (extras || 0) * colW(hh) + (hasPower ? 0 : L.pad);
-        return [hh, Math.min(Math.ceil(ww / 4) * 4, r.w & ~3)];
+        const L = layout(hh, hasPower !== 'number');
+        return [hh, Math.ceil(((hasPower ? L.w : L.pad) + (extras || 0) * colW(hh) + (hasPower ? 0 : L.pad)) / 4) * 4];
     };
+    const size = (sc) => { const [hh, ww] = fullW(sc); return [hh, Math.min(ww, r.w & ~3)]; };
+    if (k > 1) while (s > 0.3 && fullW(s)[1] > (r.w & ~3)) s -= 0.02;
+    if (target === 'hud') while (s > 0.3 && Math.round(56 * s / 2) * 2 > HUD_VISIBLE_BOTTOM - r.y) s -= 0.02;
     let [h, w] = size(s);
     // the HUD: right of the speed readout. A panel too wide to end inside the map there first moves left (under
     // the car arrow's stem, as far as HUD_SPEED_CLEAR), and only then is made smaller
@@ -244,11 +250,11 @@ function gapRect(r, target, panelTop, avoid, scale) {
 }
 
 /** The space any panel at the bottom of the map can take on a target (whatever its items): { x, y, w, h }. */
-function panelSpan(r, target) {
+function panelSpan(r, target, scale) {
     if (!r) return null;
     let x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0;
     [0, 1, 2, 3, 4].forEach((n) => [true, false].forEach((pw) => {
-        const b = badgeRect(r, 'bottom', target, n, pw, target === 'hud');
+        const b = badgeRect(r, 'bottom', target, n, pw, target === 'hud', undefined, scale);
         x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
     }));
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
@@ -491,6 +497,11 @@ function startOverlay(ctx, lv, opts) {
     /** The layer for the map's current place; a new one when its size or place changed. */
     let opacity = 1;
     /* The HUD extras' opacity: the brightness setting, dimmed at night when nightDim is on. */
+    /** The panel's size on a target, of its usual (settings panelSizeHud / panelSizeCluster, in %). */
+    const panelScale = (tg) => {
+        const v = Number(settings.get(tg === 'hud' ? 'panelSizeHud' : 'panelSizeCluster'));
+        return v > 0 ? v / 100 : 1;
+    };
     /** The panel's look (settings panelStyle, panelOpacity: the backdrop's opacity in %, 75 the usual 190). */
     const panelLook = () => {
         const o = settings.get('panelOpacity'), p = o === undefined || o === null || o === '' ? 75 : Number(o);
@@ -502,7 +513,7 @@ function startOverlay(ctx, lv, opts) {
         const pl = place();
         const r = pl && mapRect(pl.target, pl.pct, pl.hx, pl.hy);
         if (!r) return 0;
-        const b = nudge(badgeRect(r, where(), pl.target, nExtras, hasPower, !!(lv.underOn && lv.underOn(pl.target)), settings.get('panelStyle')),
+        const b = nudge(badgeRect(r, where(), pl.target, nExtras, hasPower, !!(lv.underOn && lv.underOn(pl.target)), settings.get('panelStyle'), panelScale(pl.target)),
             pl.target, settings.get('nudgeX'), settings.get('nudgeY'));
         const key = [pl.target, b.x, b.y, b.w, b.h, b.ph].join(',');
         if (key === geo && ref) return ref;
@@ -653,7 +664,7 @@ function startOverlay(ctx, lv, opts) {
             const pt = place() && (place().target === 'panel' ? 'map' : place().target);
             const panelTop = where() === 'top' && pt === tg;
             const mr = mapRect(tg, map.pct, map.hx, map.hy);
-            const b = gapRect(mr, tg, panelTop, panelSpan(mr, tg), gapScale(tg));
+            const b = gapRect(mr, tg, panelTop, panelSpan(mr, tg, panelScale(tg)), gapScale(tg));
             if (!b) return;
             const geo = [b.x, b.y, b.w, b.h].join(',');
             let g = gaps[tg];

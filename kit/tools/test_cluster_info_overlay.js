@@ -100,6 +100,24 @@ check('panel style and opacity (settings panelStyle, panelOpacity): its corners,
     assert.strictEqual(spec.settings.find((x) => x.key === 'panelOpacity').default, '75');
     assert(/'panelStyle', 'panelOpacity'/.test(fs.readFileSync(path.join(ROOT, 'apps', 'cluster_info', 'main.js'), 'utf8')), 'kept per driver');
 });
+check('panel size (settings panelSizeCluster, panelSizeHud): scaled, held inside the map, kept per driver', () => {
+    const M = mapRect('map', 0), base = badgeRect(M, 'bottom', 'map', 2, true);
+    const big = badgeRect(M, 'bottom', 'map', 2, true, false, undefined, 1.5), small = badgeRect(M, 'bottom', 'map', 2, true, false, undefined, 0.6);
+    assert(Math.abs(big.h - base.h * 1.5) <= 2 && Math.abs(small.h - base.h * 0.6) <= 2, JSON.stringify([base, big, small]));
+    assert(big.w > base.w && small.w < base.w);
+    assert.strictEqual(big.y + big.h, M.h - 32, 'still 32 in from the bottom');
+    // four items and the kW at 200 %: made smaller to fit the map's width
+    const four = badgeRect(M, 'bottom', 'map', 4, true, false, undefined, 2);
+    assert(four.w <= M.w && four.h > base.h, JSON.stringify(four));
+    // the HUD: inside what it shows, right of the speed readout
+    [0, 70, 85].forEach((pct) => {
+        const r = mapRect('hud', pct), b = badgeRect(r, 'bottom', 'hud', 2, true, false, undefined, 1.2);
+        assert(b.x >= 405 && b.x + b.w <= 680 && b.y + b.h <= 400, pct + ' ' + JSON.stringify(b));
+    });
+    const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'cluster_info', 'app.json'), 'utf8'));
+    ['panelSizeCluster', 'panelSizeHud'].forEach((k) => assert.strictEqual(spec.settings.find((x) => x.key === k).default, '100', k));
+    assert(/'panelSizeCluster', 'panelSizeHud'/.test(fs.readFileSync(path.join(ROOT, 'apps', 'cluster_info', 'main.js'), 'utf8')), 'kept per driver');
+});
 check('a changed value: only its rectangles', () => {
     const a = new Canvas(200, 56), b = new Canvas(200, 56);
     drawBadge(a, theme, pw(23), 100, 50); drawBadge(b, theme, pw(23), 100, 50);
