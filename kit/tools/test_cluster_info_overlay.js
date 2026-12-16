@@ -237,6 +237,26 @@ class FakeCR extends EventEmitter {
         const l = [...cr.layers.values()][0], b = badgeRect(mapRect('panel', 0), 'bottom', 'panel', 0, true);
         assert(ov.shown()); assert.strictEqual(l.target, 'panel'); assert.strictEqual(l.y, b.y);
     });
+    write({ state: 'showing', target: 'map', hud_width_pct: 70 });
+    await step(); t += 300; ov._tick();
+    check('... Waze\'s map on the cluster, the panel in it: on the map\'s target (the stock media widget stays)', () => {
+        const l = [...cr.layers.values()][0], b = badgeRect(mapRect('map', 0), 'bottom', 'map', 0, true);
+        assert(ov.shown()); assert.strictEqual(l.target, 'map'); assert.strictEqual(l.y, b.y);
+    });
+    settings.v.clusterLayer = 'panel'; t += 300; ov._tick();
+    check('... drawn on the whole cluster by its setting: on panel', () => assert.strictEqual([...cr.layers.values()][0].target, 'panel'));
+    settings.v.clusterLayer = 'map'; settings.v.place = 'cluster'; t += 300; ov._tick();
+    check('... at the top middle of the cluster: on panel', () => assert.strictEqual([...cr.layers.values()][0].target, 'panel'));
+    settings.v.place = 'bottom';
+    write({ state: 'showing', target: 'hud', hud: 1, hud_width_pct: 70 });
+    await step(); t += 300; ov._tick();
+    check('... Waze\'s map on the HUD: on panel, on the cluster still', () => assert.strictEqual([...cr.layers.values()][0].target, 'panel'));
+    write({ state: 'waiting', target: 'map', hud_width_pct: 70 });
+    await step(); t += 300; ov._tick();
+    check('... the map gone again: back on panel, in the map\'s place', () => {
+        const l = [...cr.layers.values()][0];
+        assert(ov.shown()); assert.strictEqual(l.target, 'panel'); assert.strictEqual(cr.layers.size, 1);
+    });
     carOff = true; t += 300; ov._tick();
     check('... and gone once the car is switched off', () => assert.strictEqual(ov.shown(), false));
     carOff = false; settings.v.show = 'map';

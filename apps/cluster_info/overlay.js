@@ -409,9 +409,16 @@ function startOverlay(ctx, lv, opts) {
     const place = () => {
         // (the HUD size chosen in Waze on cluster, even while its map is on the cluster: the panel stays put)
         if (onHud()) return { target: 'hud', pct: map.pct, hx: map.hx, hy: map.hy };
-        // always on the cluster (setting show 'cluster'): on the whole cluster, with Waze's map there or not, in the
-        // map's place or at the top (place 'cluster'), while the car is on and there is something to show
-        if (settings.get('show') === 'cluster') return lv.off && lv.off() ? null : { target: 'panel', pct: map.pct, hx: map.hx, hy: map.hy };
+        // always on the cluster (setting show 'cluster'): while the car is on and there is something to show, in the
+        // map's place or at the top (place 'cluster'). With Waze's map on the cluster and the panel kept in the map
+        // (not drawn on the whole cluster, not at the top) on the map's own target, as with the map: the whole
+        // cluster's (panel, slot 0x203) takes the stock media widget (0x200) off the cluster while it is shown
+        // (cluster-render README "Arbitration"), so it is used only when needed: no map there, or outside it
+        if (settings.get('show') === 'cluster') {
+            if (lv.off && lv.off()) return null;
+            const inMap = map.showing && map.target === 'map' && settings.get('clusterLayer') !== 'panel' && where() !== 'cluster';
+            return { target: inMap ? 'map' : 'panel', pct: map.pct, hx: map.hx, hy: map.hy };
+        }
         if (!map.showing) return null;
         // the map in the cluster's middle (map, 1088x480), the panel drawn on the whole cluster (setting clusterLayer
         // 'panel': 1920x720 over the gauges, transparent around the panel, as the TVH card is): the same place over

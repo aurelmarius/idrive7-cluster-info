@@ -33,6 +33,11 @@ A small panel of live values over the Waze map in the instrument cluster or on t
   inside the map; drawn on the whole cluster (Settings > Panel on the cluster: drawn on) it can go above the map,
   to the top middle of the cluster where eDrive's logo is: a layer on cluster-render's `panel` target (1920x720,
   over the gauges, transparent around the panel), as the TVH card is. The HUD keeps its own place.
+  While anything is shown on the whole cluster (slot 0x203), the cluster itself takes the car's media widget
+  (slot 0x200) off screen and puts it back once it goes (cluster-render README, "Arbitration"; no way around it
+  is known). So always on the cluster draws on the map's own area whenever Waze's map is on the cluster and the
+  panel stays in it (drawn in the map's area, not at the top middle): the media widget stays. It goes to the
+  whole cluster only without the map there, or when the panel is drawn on it or placed above the map.
   It follows Robert's Waze on cluster (robertnisipeanu/idrive-apps), with the map on the cluster, the HUD or
   both (then on the cluster), and the HUD map's size and position as set there.
   Shown only while the map is (or, on the HUD, while there is something to show), so it never holds the
